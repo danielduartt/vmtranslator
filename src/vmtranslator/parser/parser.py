@@ -1,5 +1,6 @@
 """Parser da linguagem VM: lê um .vm, remove comentários e classifica cada comando."""
 
+import re
 from dataclasses import dataclass
 
 from .command_type import ARITHMETIC_COMMANDS, SEGMENTS, CommandType
@@ -23,7 +24,7 @@ class Command:  # 🆕
     """Um comando VM já classificado e validado."""
 
     tipo: CommandType
-    arg1: str
+    arg1: str | None
     arg2: int | None
     tokens: list[str]
     linha: int
@@ -61,7 +62,7 @@ class Parser:
     def commandType(self) -> CommandType:  # 🆕
         return self.atual.tipo
 
-    def arg1(self) -> str:  # 🆕
+    def arg1(self) -> str | None:  # 🆕
         """Segmento (push/pop) ou o próprio comando (aritmético)."""
         return self.atual.arg1
 
@@ -101,6 +102,26 @@ class Parser:
             self._validar_segmento(nome, segmento, indice, linha)
             tipo = CommandType.C_PUSH if nome == "push" else CommandType.C_POP
             return Command(tipo, segmento, indice, tokens, linha)
+
+        if nome == "return":
+            self._exigir_argumentos(tokens, 0, linha)
+            return Command(CommandType.C_RETURN, None, None, tokens, linha)
+
+        comandos = {
+            "label": CommandType.C_LABEL, "goto": CommandType.C_GOTO,
+            "if-goto": CommandType.C_IF, "function": CommandType.C_FUNCTION,
+            "call": CommandType.C_CALL,
+        }
+        if nome in comandos:
+            tem_contagem = nome in ("function", "call")
+            self._exigir_argumentos(tokens, 2 if tem_contagem else 1, linha)
+            simbolo = tokens[1]
+            if not re.fullmatch(r"[A-Za-z_.$:][A-Za-z0-9_.$:]*", simbolo):
+                raise self._erro(linha, f"símbolo inválido: '{simbolo}'")
+            contagem = self._ler_indice(tokens[2], linha) if tem_contagem else None
+            if contagem is not None and contagem > MAIOR_CONSTANTE:
+                raise self._erro(linha, "contagem acima de 32767")
+            return Command(comandos[nome], simbolo, contagem, tokens, linha)
 
         raise self._erro(linha, f"comando desconhecido: '{nome}'")
 
