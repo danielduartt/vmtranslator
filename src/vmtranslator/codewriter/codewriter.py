@@ -1,5 +1,8 @@
 """Geração de Assembly Hack a partir de comandos VM."""
 
+OPERACOES_BINARIAS = {"add": "D+M", "sub": "M-D", "and": "D&M", "or": "D|M"}
+
+OPERACOES_UNARIAS = {"neg": "-M", "not": "!M"}
 
 class CodeWriter:
     """Escreve num arquivo .asm o Assembly de cada comando VM recebido.
@@ -31,18 +34,22 @@ class CodeWriter:
     # --------------------------------------------------------- aritmética
 
     def writeArithmetic(self, comando: str) -> None:
-        if comando != "add":
+        if comando in OPERACOES_BINARIAS:
+            self._comentario(comando)
+            # x op y: o resultado substitui x e a pilha encolhe uma posição
+            self._emitir(
+                "@SP",
+                "AM=M-1",  # SP--  e  A = SP   -> A aponta para y (topo)
+                "D=M",     # D = y
+                "A=A-1",   #       A aponta para x
+                f"M={OPERACOES_BINARIAS[comando]}",
+            )
+        elif comando in OPERACOES_UNARIAS:
+            self._comentario(comando)
+            # op y: troca o topo pelo resultado, sem mexer no SP
+            self._emitir("@SP", "A=M-1", f"M={OPERACOES_UNARIAS[comando]}")
+        else:
             raise NotImplementedError(f"comando aritmético ainda não implementado: {comando}")
-        self._comentario(comando)
-        # x + y: o resultado substitui x e a pilha encolhe uma posição
-        self._emitir(
-            "@SP",
-            "AM=M-1",  # SP--  e  A = SP   -> A aponta para y (topo)
-            "D=M",     # D = y
-            "A=A-1",   #       A aponta para x
-            "M=D+M",   # x = y + x
-        )
-
     # ------------------------------------------------------------ push/pop
 
     def writePush(self, segmento: str, indice: int) -> None:
