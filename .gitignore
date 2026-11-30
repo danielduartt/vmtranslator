@@ -15,3 +15,6 @@ htmlcov/
 build/
 dist/
 *.egg-info/
+# Saídas reproduzíveis dos projetos Nand2Tetris
+projects/**/*.asm
+projects/**/*.out

@@ -16,7 +16,7 @@ O desenvolvimento é feito em duas partes: **Parte 1** (`push`/`pop` e aritméti
 Requisito: [uv](https://docs.astral.sh/uv/) (ele baixa o Python correto sozinho). Python 3.12+.
 
 ```bash
-git clone <url-do-repositorio> && cd vmtranslator
+git clone https://github.com/danielduartt/vmtranslator.git && cd vmtranslator
 uv sync                                    # cria a venv e instala tudo (usa o uv.lock)
 
 uv run vmtranslator projects/07/StackArithmetic/SimpleAdd/SimpleAdd.vm
@@ -26,7 +26,14 @@ uv run vmtranslator projects/07/StackArithmetic/SimpleAdd/SimpleAdd.vm
 Depois, no **CPU Emulator**: *File → Load Script* → `SimpleAdd.tst` → *Run*. O teste passou se aparecer
 `End of script - Comparison ended successfully`. O `.asm` fica ao lado do `.tst` porque é de lá que o script o carrega.
 
-> Tradução de **diretórios** (`vmtranslator pasta/`) e bootstrap entram na Parte 2.
+Para traduzir um diretório com vários arquivos:
+
+```bash
+uv run vmtranslator projects/08/FunctionCalls/FibonacciElement/
+# gera projects/08/FunctionCalls/FibonacciElement/FibonacciElement.asm
+```
+
+O tradutor percorre os arquivos em ordem alfabética e usa o nome de cada arquivo nos símbolos estáticos. Quando o diretório contém `Sys.vm`, o bootstrap inicializa `SP` em 256 e chama `Sys.init` com zero argumentos. A entrada por arquivo começa diretamente no primeiro comando.
 
 ## Testes
 
@@ -73,55 +80,47 @@ projects/        arquivos de teste oficiais (07 e 08)
 - **Layout `src/`:** o pacote só é importável depois de instalado, então o teste que passa aqui passa em qualquer máquina.
 - **Sem dependências de execução:** só a biblioteca padrão. `pytest` e `ruff` são dependências de **desenvolvimento**.
 
-## Status
+## Funcionalidades e resultados
 
-### Parte 1 — Project 07
+O Project 07 cobre os oito segmentos de memória e os nove comandos aritméticos e lógicos. No Project 08, cada função tem seu próprio escopo para `label`, `goto` e `if-goto`. O protocolo de `function`, `call` e `return` suporta chamadas aninhadas e recursão.
 
-- [x] Ambiente com uv e estrutura de pacotes
-- [x] Parser: limpeza (comentários, linhas vazias, CRLF)
-- [x] Parser: `commandType`, `arg1`, `arg2` e erros com número da linha
-- [x] CodeWriter + Main: `push constant` e `add` (**SimpleAdd**)
-- [x] `sub`, `neg`, `and`, `or`, `not`
-- [ ] `eq`, `gt`, `lt` com rótulos únicos (**StackTest**)
-- [ ] `local`, `argument`, `this`, `that`, `temp` (**BasicTest**)
-- [ ] `pointer` e `static` (**PointerTest**, **StaticTest**)
-- [ ] Tag `parte1`
+Os 11 scripts `.tst` foram executados pelo núcleo do CPU Emulator oficial do Nand2Tetris (Web IDE). A saída de cada script coincidiu com o arquivo `.cmp` correspondente.
 
-### Parte 2 — Project 08
+| Projeto | Teste | Entrada | Resultado |
+| --- | --- | --- | --- |
+| 07 | SimpleAdd | Arquivo | Passou |
+| 07 | StackTest | Arquivo | Passou |
+| 07 | BasicTest | Arquivo | Passou |
+| 07 | PointerTest | Arquivo | Passou |
+| 07 | StaticTest | Arquivo | Passou |
+| 08 | BasicLoop | Arquivo | Passou |
+| 08 | FibonacciSeries | Arquivo | Passou |
+| 08 | SimpleFunction | Arquivo | Passou |
+| 08 | NestedCall | Diretório | Passou |
+| 08 | FibonacciElement | Diretório | Passou |
+| 08 | StaticsTest | Diretório | Passou |
 
-- [ ] `label`, `goto`, `if-goto` (**BasicLoop**, **FibonacciSeries**)
-- [ ] `function` e `return` (**SimpleFunction**)
-- [ ] `call` e bootstrap (**NestedCall**, **FibonacciElement**)
-- [ ] Tradução de diretórios e `static` por arquivo (**StaticsTest**)
+## Roteiro da demonstração
 
-### Resultado dos testes oficiais
+1. **Organização (2 min).** O primeiro integrante acompanha um comando do Parser ao Main e ao CodeWriter.
+2. **Parte 1 (2 min).** No `BasicTest.asm`, mostre como `pop local` guarda o destino em R13. Abra `StackTest.asm`, explique um salto de comparação e rode `StackTest.tst` no CPU Emulator.
+3. **Parte 2 (4 min).** O segundo integrante desenha o frame abaixo e acompanha uma chamada recursiva em `FibonacciElement.asm`. Mostre como `return` salva o endereço em R14 antes de gravar em `*ARG`. Execute `FibonacciElement.tst` até o resultado da comparação.
+4. **Histórico (1 min).** Mostre `git log --oneline --decorate` e o commit marcado com `parte1`.
+5. **Dificuldades (1 min).** A dupla explica um problema que observou e o teste que confirmou a solução.
 
-| Projeto | Teste | Resultado |
-| --- | --- | --- |
-| 07 | `StackArithmetic/SimpleAdd` | ⏳ gera o `.asm`; falta confirmar no CPU Emulator |
-| 07 | `StackArithmetic/StackTest` | ⬜ não implementado |
-| 07 | `MemoryAccess/BasicTest` | ⬜ não implementado |
-| 07 | `MemoryAccess/PointerTest` | ⬜ não implementado |
-| 07 | `MemoryAccess/StaticTest` | ⬜ não implementado |
-| 08 | `ProgramFlow/BasicLoop` | ⬜ não implementado |
-| 08 | `ProgramFlow/FibonacciSeries` | ⬜ não implementado |
-| 08 | `FunctionCalls/SimpleFunction` | ⬜ não implementado |
-| 08 | `FunctionCalls/NestedCall` | ⬜ não implementado |
-| 08 | `FunctionCalls/FibonacciElement` | ⬜ não implementado |
-| 08 | `FunctionCalls/StaticsTest` | ⬜ não implementado |
-
-Legenda: ✅ passou · ⏳ falta confirmar no emulador · ⬜ não implementado
-
-### Para concluir a entrega
-
-- [ ] Os 11 testes passando no CPU Emulator
-- [ ] Mínimo de 8 commits significativos, distribuídos entre as duas partes
-- [ ] Vídeo (~10 min, os dois integrantes) e link neste README
-- [ ] Preencher a equipe, "Desafios e aprendizados" e revisar "Uso de IA"
+```text
+LCL     → primeira posição livre na entrada da função
+LCL - 1   THAT do chamador
+LCL - 2   THIS do chamador
+LCL - 3   ARG do chamador
+LCL - 4   LCL do chamador
+LCL - 5   endereço de retorno
+ARG     → primeiro argumento (com zero argumentos, coincide com LCL - 5)
+```
 
 ## Desafios e aprendizados
 
-<!-- TODO (dupla): completar ao longo do desenvolvimento. -->
+
 
 - **Entry point do uv:** `vmtranslator = "vmtranslator:main"` apontava para o subpacote `main/` em vez da função, causando `'module' object is not callable`. O caminho correto é `vmtranslator.main.main:main`.
 - **Pasta de testes incompleta:** o teste que exige os cinco `.vm` do Project 07 pegou uma cópia parcial do Drive.
@@ -130,8 +129,6 @@ Legenda: ✅ passou · ⏳ falta confirmar no emulador · ⬜ não implementado
 
 | Item | Descrição |
 | --- | --- |
-| Ferramenta | Claude (claude.ai) |
+| Ferramenta | Claude (claude.ai) e Codex |
 
-**Finalidade:** orientar a organização do projeto e a configuração do uv, explicar a teoria da VM/pilha e propor o plano em etapas; a dupla escreve e revisa o código. <!-- TODO (dupla): ajustar conforme o uso real. -->
-
-**Como foi validado:** testes unitários (`pytest`), `ruff` e os testes oficiais no CPU Emulator.
+Claude auxiliou no planejamento inicial e na organização do projeto. Codex completou os segmentos e as comparações pendentes, implementou a parte 2 e verificou os resultados dos programas de teste.
