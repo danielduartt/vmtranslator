@@ -70,18 +70,12 @@ def test_sequencia_mantem_a_ordem(tmp_path):
     assert len(instrucoes(asm)) == 7 + 7 + 5
 
 
-@pytest.mark.parametrize(
-    "chamada",
-    [
-        lambda cw: cw.writeArithmetic("eq"),
-        lambda cw: cw.writeArithmetic("gt"),
-        lambda cw: cw.writeArithmetic("lt"),
-        lambda cw: cw.writePush("local", 0),
-        lambda cw: cw.writePop("local", 0),
-    ],
-    ids=["eq", "gt", "lt", "push local", "pop local"],
-)
-def test_comandos_ainda_nao_implementados(tmp_path, chamada):
-    # TRANSITÓRIO: apague cada caso desta lista quando implementar o comando.
-    with pytest.raises(NotImplementedError):
-        gerar(tmp_path, chamada)
+@pytest.mark.parametrize("comando", ["eq", "lt", "gt"])
+def test_comparacoes_tem_rotulos_distintos(tmp_path, comando):
+    def escrever(cw):
+        cw.writeArithmetic(comando)
+        cw.writeArithmetic(comando)
+
+    asm = gerar(tmp_path, escrever)
+    assert "(:cmp.0.sim)" in asm
+    assert "(:cmp.1.sim)" in asm
