@@ -9,7 +9,7 @@ from pathlib import Path
 from vmtranslator.codewriter import CodeWriter
 from vmtranslator.parser import CommandType, Parser, VMSyntaxError
 
-USO = "uso: vmtranslator <arquivo.vm>"
+USO = "uso: vmtranslator <arquivo.vm ou diretório>"
 
 
 class ErroDeEntrada(Exception):
@@ -17,18 +17,28 @@ class ErroDeEntrada(Exception):
 
 
 def traduzir(caminho_vm: str) -> Path:
-    """Traduz um arquivo .vm e devolve o caminho do .asm gerado."""
+    """Traduz um arquivo .vm ou diretório e devolve o caminho do .asm gerado."""
     entrada = Path(caminho_vm)
-    if entrada.suffix != ".vm":
-        raise ErroDeEntrada(f"esperado um arquivo .vm: {caminho_vm}")
-    saida = entrada.with_suffix(".asm")
+    if entrada.is_dir():
+        arquivos = sorted(p for p in entrada.iterdir() if p.is_file() and p.suffix == ".vm")
+        if not arquivos:
+            raise ErroDeEntrada(f"diretório sem arquivos .vm: {entrada}")
+        saida = entrada / (entrada.resolve().name + ".asm")
+    elif entrada.suffix == ".vm":
+        arquivos = [entrada]
+        saida = entrada.with_suffix(".asm")
+    else:
+        raise ErroDeEntrada(f"esperado um arquivo .vm ou diretório: {caminho_vm}")
 
-    parser = Parser(str(entrada))  # valida o .vm inteiro ANTES de criar o .asm
+    entradas = [(p.stem, Parser(str(p))) for p in arquivos]
     with CodeWriter(str(saida)) as writer:
-        writer.setFileName(entrada.stem)
-        while parser.hasMoreCommands():
-            parser.advance()
-            _escrever_comando(writer, parser)
+        if entrada.is_dir() and any(p.name == "Sys.vm" for p in arquivos):
+            writer.writeInit()
+        for nome, parser in entradas:
+            writer.setFileName(nome)
+            while parser.hasMoreCommands():
+                parser.advance()
+                _escrever_comando(writer, parser)
     return saida
 
 
@@ -41,6 +51,18 @@ def _escrever_comando(writer: CodeWriter, parser: Parser) -> None:
         writer.writePush(parser.arg1(), parser.arg2())
     elif tipo is CommandType.C_POP:
         writer.writePop(parser.arg1(), parser.arg2())
+    elif tipo is CommandType.C_LABEL:
+        writer.writeLabel(parser.arg1())
+    elif tipo is CommandType.C_GOTO:
+        writer.writeGoto(parser.arg1())
+    elif tipo is CommandType.C_IF:
+        writer.writeIf(parser.arg1())
+    elif tipo is CommandType.C_FUNCTION:
+        writer.writeFunction(parser.arg1(), parser.arg2())
+    elif tipo is CommandType.C_CALL:
+        writer.writeCall(parser.arg1(), parser.arg2())
+    elif tipo is CommandType.C_RETURN:
+        writer.writeReturn()
     else:
         raise NotImplementedError(f"tipo de comando não tratado: {tipo}")
 

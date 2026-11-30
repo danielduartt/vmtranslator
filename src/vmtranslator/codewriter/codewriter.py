@@ -24,6 +24,8 @@ class CodeWriter:
         self.saida = open(caminho, "w", encoding="utf-8", newline="\n")  # noqa: SIM115
         self.nome_arquivo = ""
         self.comparacoes = 0
+        self.funcao = "Bootstrap"
+        self.chamadas = 0
 
     def __enter__(self):
         return self
@@ -34,6 +36,7 @@ class CodeWriter:
     def setFileName(self, nome: str) -> None:
         """Nome do .vm corrente, sem extensão (usado nos símbolos static)."""
         self.nome_arquivo = nome
+        self.funcao = nome
 
     # --------------------------------------------------------- aritmética
 
@@ -107,6 +110,54 @@ class CodeWriter:
         self._emitir("@SP", "A=M-1", "D=M-D", f"@{prefixo}.sim", f"D;J{comando.upper()}",
                      f"({prefixo}.nao)", "D=0", f"@{prefixo}.fim", "0;JMP",
                      f"({prefixo}.sim)", "D=-1", f"({prefixo}.fim)", "@SP", "A=M-1", "M=D")
+
+    def writeLabel(self, nome: str):
+        self._comentario(f"label {nome}")
+        self._emitir(f"({self.funcao}${nome})")
+
+    def writeGoto(self, nome: str):
+        self._comentario(f"goto {nome}")
+        self._emitir(f"@{self.funcao}${nome}", "0;JMP")
+
+    def writeIf(self, nome: str):
+        self._comentario(f"if-goto {nome}")
+        self._desempilhar_d()
+        self._emitir(f"@{self.funcao}${nome}", "D;JNE")
+
+    def writeFunction(self, nome: str, locais: int):
+        self.funcao = nome
+        self._comentario(f"function {nome} {locais}")
+        self._emitir(f"({nome})")
+        for _ in range(locais):
+            self._emitir("@SP", "A=M", "M=0", "@SP", "M=M+1")
+
+    def writeCall(self, nome: str, argumentos: int):
+        self._comentario(f"call {nome} {argumentos}")
+        retorno = f"{self.funcao}$ret.{self.chamadas}"
+        self.chamadas += 1
+        self._emitir(f"@{retorno}", "D=A")
+        self._empilhar_d()
+        for segmento in ("LCL", "ARG", "THIS", "THAT"):
+            self._emitir(f"@{segmento}", "D=M")
+            self._empilhar_d()
+        self._emitir("@SP", "D=M", "@5", "D=D-A", f"@{argumentos}", "D=D-A", "@ARG", "M=D",
+                     "@SP", "D=M", "@LCL", "M=D", f"@{nome}", "0;JMP", f"({retorno})")
+
+    def writeReturn(self):
+        self._comentario("return")
+        # Com zero argumentos, *ARG ocupa o endereço de retorno. Salve-o primeiro.
+        self._emitir("@LCL", "D=M", "@R13", "M=D", "@5", "A=D-A", "D=M", "@R14", "M=D")
+        self._desempilhar_d()
+        self._emitir("@ARG", "A=M", "M=D", "D=A+1", "@SP", "M=D")
+        for segmento in ("THAT", "THIS", "ARG", "LCL"):
+            self._emitir("@R13", "AM=M-1", "D=M", f"@{segmento}", "M=D")
+        self._emitir("@R14", "A=M", "0;JMP")
+
+    def writeInit(self):
+        self._comentario("bootstrap")
+        self._emitir("@256", "D=A", "@SP", "M=D")
+        self.writeCall("Sys.init", 0)
+        self._emitir("(:bootstrap.fim)", "@:bootstrap.fim", "0;JMP")
 
     def close(self) -> None:
         self.saida.close()
