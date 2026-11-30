@@ -3,6 +3,7 @@
 Não sabe nada de Assembly; só entende a linguagem VM.
 """
 
-from .parser import Parser
+from .command_type import CommandType
+from .parser import Command, Parser, VMSyntaxError
 
-__all__ = ["Parser"]
+__all__ = ["Command", "CommandType", "Parser", "VMSyntaxError"]
