@@ -7,8 +7,7 @@ O desenvolvimento é feito em duas partes: **Parte 1** (`push`/`pop` e aritméti
 ## Equipe
 
 - **Daniel Nunes Duarte** — Matrícula: 20250013550
-- **_Nome da dupla_** — Matrícula: _000000000_
-
+- **João Victor Oliveira Santos** — Matrícula: 20260001375
 🎥 **Vídeo de demonstração:** _link a ser adicionado_
 
 ## Como executar
