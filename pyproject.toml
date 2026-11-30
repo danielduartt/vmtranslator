@@ -1,13 +1,17 @@
 [project]
 name = "vmtranslator"
 version = "0.1.0"
-description = "Add your description here"
+description = "Tradutor da linguagem VM (Nand2Tetris) para Assembly Hack - Projects 07 e 08"
 readme = "README.md"
 authors = [
-    { name = "Daniel Duarte", email = "dev.daniel.duarte@gmail.com" }
+    { name = "Daniel Duarte", email = "dev.daniel.duarte@gmail.com" },
+    { name = "João Victor Oliveira Santos" },
 ]
 requires-python = ">=3.12"
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/danielduartt/vmtranslator"
 
 [project.scripts]
 vmtranslator = "vmtranslator.main.main:main"
@@ -21,3 +25,8 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# mostra acentos nos nomes dos casos (ex.: "só comentário") em vez de "s\xf3 coment\xe1rio"
+disable_test_id_escaping_and_forfeit_all_rights_to_community_support = true
